@@ -5,23 +5,43 @@
   const { before } = vendetta.patcher;
   const { storage } = vendetta.plugin;
 
-  const DEFAULT_DOMAIN = "instaview-embed.loca.lt"; // your igembed server
-  if (!storage.domain) storage.domain = DEFAULT_DOMAIN;
+  // The embed server's tunnel address changes when it restarts; the server
+  // publishes the current one here.
+  const ADDRESS_URL =
+    "https://api.github.com/repos/NickB926/kettu-plugins/contents/instagram-links/server.txt";
+  const REFRESH_MS = 10 * 60 * 1000;
+
+  storage.domain ??= ""; // manual override; empty = automatic
+  if (storage.domain === "instaview-embed.loca.lt") storage.domain = ""; // old default
+  let autoDomain = storage.lastAuto || "";
+
+  async function refresh() {
+    try {
+      const r = await fetch(ADDRESS_URL + "?t=" + Date.now(), {
+        headers: { Accept: "application/vnd.github.raw" },
+      });
+      if (!r.ok) return;
+      const t = (await r.text()).trim();
+      if (/^[a-z0-9.-]+$/i.test(t)) autoDomain = storage.lastAuto = t;
+    } catch {}
+  }
 
   // Matches instagram.com links (with or without www./m.), but not ones already converted.
   const IG = /https?:\/\/(?:www\.|m\.)?instagram\.com\//gi;
 
+  function clean(d) {
+    return String(d || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  }
+
   function fix(text) {
     if (typeof text !== "string" || !text) return text;
-    const domain = String(storage.domain || "")
-      .trim()
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/+$/, "");
-    if (!domain) return text; // no server set yet: leave links alone
+    const domain = clean(storage.domain) || clean(autoDomain);
+    if (!domain) return text; // address not known yet: leave links alone
     return text.replace(IG, `https://${domain}/`);
   }
 
   const patches = [];
+  let timer;
 
   function Settings() {
     const { Forms } = vendetta.ui.components;
@@ -30,8 +50,8 @@
       vendetta.metro.common.ReactNative.ScrollView,
       null,
       React.createElement(Forms.FormInput, {
-        title: "Embed server address",
-        placeholder: "e.g. abc123.app.lhr.life",
+        title: "Embed server address (optional)",
+        placeholder: autoDomain ? `automatic: ${autoDomain}` : "automatic",
         value,
         onChange: (v) => {
           setValue(v);
@@ -39,12 +59,15 @@
         },
       }),
       React.createElement(Forms.FormText, null,
-        "instagram.com links in messages you send are rewritten to this address. Leave empty to reset to the default."),
+        "Leave empty to use your server's current address automatically. " +
+        "instagram.com links in messages you send are rewritten to it."),
     );
   }
 
   return {
     onLoad() {
+      refresh();
+      timer = setInterval(refresh, REFRESH_MS);
       const MessageActions = findByProps("sendMessage", "editMessage");
       if (!MessageActions) return;
       // sendMessage(channelId, message, ...)
@@ -59,6 +82,7 @@
       }));
     },
     onUnload() {
+      clearInterval(timer);
       while (patches.length) patches.pop()();
     },
     settings: Settings,
