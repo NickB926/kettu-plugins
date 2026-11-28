@@ -32,7 +32,12 @@
   function fix(text) {
     if (typeof text !== "string" || !text) return text;
     const domain = clean(storage.domain) || DEFAULT_DOMAIN;
-    return text.replace(IG, (link) => target(link, domain));
+    return text.replace(IG, (link, offset) => {
+      // Already inside a masked link [text](url): just swap the address.
+      if (text.slice(Math.max(0, offset - 2), offset) === "](") return target(link, domain);
+      // Show "Instagram" instead of the server address.
+      return `[Instagram](${target(link, domain)})`;
+    });
   }
 
   const patches = [];

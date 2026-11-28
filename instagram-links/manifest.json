@@ -3,6 +3,6 @@
   "description": "Rewrites instagram.com links you send to instaview-embed.vercel.app so they show proper previews with every image.",
   "authors": [{ "name": "NickB926", "id": "0" }],
   "main": "index.js",
-  "hash": "27e536d55872d6a9b5f2680f5f3172c975dc99dae14cea6bff806c567fb308af",
+  "hash": "00ceca5591fcd7a19ea73d98a1aca32fdf9ec48d600c2a77581b229fa3958e9b",
   "vendetta": { "icon": "ic_link" }
 }
