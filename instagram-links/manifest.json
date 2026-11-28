@@ -1,0 +1,8 @@
+{
+  "name": "Instagram Embed Fix",
+  "description": "Rewrites instagram.com links you send to your own embed server so they show proper previews.",
+  "authors": [{ "name": "NickB926", "id": "0" }],
+  "main": "index.js",
+  "hash": "eb96e43df74fc8282866cdc5105635df8338e6ec761f4e7000741e0b6b42b748",
+  "vendetta": { "icon": "ic_link" }
+}
