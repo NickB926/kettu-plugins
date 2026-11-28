@@ -5,31 +5,20 @@
   const { before } = vendetta.patcher;
   const { storage } = vendetta.plugin;
 
-  // The embed server's tunnel address changes when it restarts; the server
-  // publishes the current one here.
-  const ADDRESS_URL =
-    "https://api.github.com/repos/NickB926/kettu-plugins/contents/instagram-links/server.txt";
-  const REFRESH_MS = 10 * 60 * 1000;
+  // Fixed public address of the igembed server (a Vercel proxy in front of it).
+  const DEFAULT_DOMAIN = "instaview-embed.vercel.app";
 
-  storage.domain ??= ""; // manual override; empty = automatic
+  storage.domain ??= ""; // optional manual override; empty = default
   if (storage.domain === "instaview-embed.loca.lt") storage.domain = ""; // old default
-  let autoDomain = storage.lastAuto || "";
-
-  async function refresh() {
-    try {
-      const r = await fetch(ADDRESS_URL + "?t=" + Date.now(), {
-        headers: { Accept: "application/vnd.github.raw" },
-      });
-      if (!r.ok) return;
-      const t = (await r.text()).trim();
-      if (/^[a-z0-9.-]+$/i.test(t)) autoDomain = storage.lastAuto = t;
-    } catch {}
-  }
 
   // Whole instagram.com links (with or without www./m.).
   const IG = /https?:\/\/(?:www\.|m\.)?instagram\.com\/[^\s<>()]*/gi;
 
-  // Build the server link: same path, tracking junk dropped, ?img_index kept.
+  function clean(d) {
+    return String(d || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  }
+
+  // Same path on the embed server, tracking junk dropped, ?img_index kept.
   function target(link, domain) {
     try {
       const u = new URL(link);
@@ -40,24 +29,13 @@
     }
   }
 
-  function clean(d) {
-    return String(d || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-  }
-
   function fix(text) {
     if (typeof text !== "string" || !text) return text;
-    const domain = clean(storage.domain) || clean(autoDomain);
-    if (!domain) return text; // address not known yet: leave links alone
-    return text.replace(IG, (link, offset) => {
-      // Already inside a masked link [text](url): just swap the address.
-      if (text.slice(Math.max(0, offset - 2), offset) === "](") return target(link, domain);
-      // Show "Instagram" instead of the long server address.
-      return `[Instagram](${target(link, domain)})`;
-    });
+    const domain = clean(storage.domain) || DEFAULT_DOMAIN;
+    return text.replace(IG, (link) => target(link, domain));
   }
 
   const patches = [];
-  let timer;
 
   function Settings() {
     const { Forms } = vendetta.ui.components;
@@ -67,7 +45,7 @@
       null,
       React.createElement(Forms.FormInput, {
         title: "Embed server address (optional)",
-        placeholder: autoDomain ? `automatic: ${autoDomain}` : "automatic",
+        placeholder: DEFAULT_DOMAIN,
         value,
         onChange: (v) => {
           setValue(v);
@@ -75,15 +53,12 @@
         },
       }),
       React.createElement(Forms.FormText, null,
-        "Leave empty to use your server's current address automatically. " +
-        "instagram.com links in messages you send are rewritten to it."),
+        `Leave empty to use ${DEFAULT_DOMAIN}. instagram.com links in messages you send are rewritten to it.`),
     );
   }
 
   return {
     onLoad() {
-      refresh();
-      timer = setInterval(refresh, REFRESH_MS);
       const MessageActions = findByProps("sendMessage", "editMessage");
       if (!MessageActions) return;
       // sendMessage(channelId, message, ...)
@@ -98,7 +73,6 @@
       }));
     },
     onUnload() {
-      clearInterval(timer);
       while (patches.length) patches.pop()();
     },
     settings: Settings,
