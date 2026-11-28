@@ -3,6 +3,6 @@
   "description": "Rewrites instagram.com links you send to your own embed server so they show proper previews.",
   "authors": [{ "name": "NickB926", "id": "0" }],
   "main": "index.js",
-  "hash": "eb96e43df74fc8282866cdc5105635df8338e6ec761f4e7000741e0b6b42b748",
+  "hash": "82a2b5952a14dbf8d4e5fb0b1af6c82a7c612431a899c5f9d099041f1d4b97fb",
   "vendetta": { "icon": "ic_link" }
 }

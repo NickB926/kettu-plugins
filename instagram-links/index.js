@@ -5,7 +5,8 @@
   const { before } = vendetta.patcher;
   const { storage } = vendetta.plugin;
 
-  storage.domain ??= ""; // set this to your igembed server's address in the plugin settings
+  const DEFAULT_DOMAIN = "instaview-embed.loca.lt"; // your igembed server
+  if (!storage.domain) storage.domain = DEFAULT_DOMAIN;
 
   // Matches instagram.com links (with or without www./m.), but not ones already converted.
   const IG = /https?:\/\/(?:www\.|m\.)?instagram\.com\//gi;
@@ -38,7 +39,7 @@
         },
       }),
       React.createElement(Forms.FormText, null,
-        "instagram.com links in messages you send are rewritten to this address. Leave empty to turn it off."),
+        "instagram.com links in messages you send are rewritten to this address. Leave empty to reset to the default."),
     );
   }
 
