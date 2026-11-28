@@ -1,0 +1,8 @@
+{
+  "name": "InstaFix Links",
+  "description": "Automatically rewrites instagram.com links you send to kirkstagram.com so they embed properly.",
+  "authors": [{ "name": "you", "id": "0" }],
+  "main": "index.js",
+  "hash": "5671164aef1091e9ffb0b201eab135b6c79a7b7f2884cc148229766e554f1b1a",
+  "vendetta": { "icon": "ic_link" }
+}
