@@ -3,6 +3,6 @@
   "description": "Rewrites instagram.com links you send to your own embed server (finds its current address automatically).",
   "authors": [{ "name": "NickB926", "id": "0" }],
   "main": "index.js",
-  "hash": "a5bd100230604a99313d2732ddef4c377007990a83635b558d809a7115e3b400",
+  "hash": "99cec9fed73fba1c7e7a55a537614f6899aee4d257cb8ec7d5db5bc2a7bd95b6",
   "vendetta": { "icon": "ic_link" }
 }

@@ -26,8 +26,19 @@
     } catch {}
   }
 
-  // Matches instagram.com links (with or without www./m.), but not ones already converted.
-  const IG = /https?:\/\/(?:www\.|m\.)?instagram\.com\//gi;
+  // Whole instagram.com links (with or without www./m.).
+  const IG = /https?:\/\/(?:www\.|m\.)?instagram\.com\/[^\s<>()]*/gi;
+
+  // Build the server link: same path, tracking junk dropped, ?img_index kept.
+  function target(link, domain) {
+    try {
+      const u = new URL(link);
+      const n = u.searchParams.get("img_index");
+      return `https://${domain}${u.pathname}${n && /^\d+$/.test(n) ? `?img_index=${n}` : ""}`;
+    } catch {
+      return link.replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com/i, `https://${domain}`);
+    }
+  }
 
   function clean(d) {
     return String(d || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
@@ -37,7 +48,12 @@
     if (typeof text !== "string" || !text) return text;
     const domain = clean(storage.domain) || clean(autoDomain);
     if (!domain) return text; // address not known yet: leave links alone
-    return text.replace(IG, `https://${domain}/`);
+    return text.replace(IG, (link, offset) => {
+      // Already inside a masked link [text](url): just swap the address.
+      if (text.slice(Math.max(0, offset - 2), offset) === "](") return target(link, domain);
+      // Show "Instagram" instead of the long server address.
+      return `[Instagram](${target(link, domain)})`;
+    });
   }
 
   const patches = [];
