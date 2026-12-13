@@ -15,3 +15,11 @@ Install URL:
 ```
 https://raw.githubusercontent.com/NickB926/kettu-plugins/main/hide-chat-buttons/
 ```
+
+## toast-fix
+Kettu's pop-ups ("Plugin refetched", "Installed", "Copied") crash newer Discord (359+), which changed how toasts work. This converts them to the new format.
+
+Install URL:
+```
+https://raw.githubusercontent.com/NickB926/kettu-plugins/main/toast-fix/
+```

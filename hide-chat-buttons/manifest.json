@@ -4,5 +4,5 @@
   "authors": [{ "name": "NickB926", "id": "0" }],
   "main": "index.js",
   "hash": "c708da1b304f6bbdb35abe0d15a25e98589d9e2c5bb7c0148565b8c19b7606d3",
-  "vendetta": { "icon": "ic_hide" }
+  "vendetta": { "icon": "ic_link" }
 }

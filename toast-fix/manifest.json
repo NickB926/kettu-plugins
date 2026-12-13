@@ -1,0 +1,8 @@
+{
+  "name": "Toast Fix",
+  "description": "Stops Kettu crashing when it shows a pop-up (refetch, install, copy) on newer Discord versions.",
+  "authors": [{ "name": "NickB926", "id": "0" }],
+  "main": "index.js",
+  "hash": "2d2c7393d3bc6aafdab76ce72ad6579e847b7ed9cb7b62149e6716b59e50af12",
+  "vendetta": { "icon": "ic_link" }
+}
