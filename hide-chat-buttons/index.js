@@ -1,7 +1,8 @@
 (function () {
   "use strict";
   const { React, ReactNative } = vendetta.metro.common;
-  const { before, instead } = vendetta.patcher;
+  const { before, after, instead } = vendetta.patcher;
+  const { findByProps } = vendetta.metro;
   const { storage } = vendetta.plugin;
   const log = vendetta.logger;
 
@@ -18,71 +19,70 @@
   };
 
   const patches = [];
+  const Nothing = () => null;
 
-  // Run one patch; if Discord moved the file, log it and carry on with the rest.
-  function tryPatch(label, fn) {
-    try {
-      const un = fn();
-      if (typeof un === "function") patches.push(un);
-      else log.log(`[HideChatButtons] skipped ${label}: not found`);
-    } catch (e) {
-      log.log(`[HideChatButtons] skipped ${label}: ${e}`);
+  // Kettu starts plugins after the chat box is already on screen, and React keeps
+  // using the component code it mounted with. So instead of patching the buttons
+  // themselves, we change the elements Discord creates on every redraw (jsx calls):
+  // Discord's own code then leaves the buttons out.
+  function patchChatInput() {
+    const D = "modules/chat_input/native/";
+    const def = (p) => byPath(p)?.default ?? null;
+    const RightActions = def(D + "action_buttons/ChatInputRightActions.tsx");
+    const Actions = def(D + "action_buttons/ChatInputActions.tsx");
+    const SendButton = def(D + "accessories/ChatInputSendButton.tsx");
+    const GiftButton = def(D + "action_buttons/ChatInputActionButtonGift.tsx");
+    const VoiceButton = def("modules/voice_messages/native/components/VoiceMessageButton.tsx");
+    const rt = findByProps("jsx", "jsxs");
+    if (!rt) return log.log("[HideChatButtons] jsx runtime not found");
+    log.log(`[HideChatButtons] found ${JSON.stringify({ RightActions: !!RightActions, Actions: !!Actions, SendButton: !!SendButton, GiftButton: !!GiftButton, VoiceButton: !!VoiceButton })}`);
+
+    const pre = (args) => {
+      const t = args[0];
+      if (!t) return;
+      if (storage.gift && (t === RightActions || t === Actions)) {
+        args[1] = { ...args[1], shouldShowGiftButton: false };
+      } else if (storage.voice && t === SendButton) {
+        args[1] = { ...args[1], canSendVoiceMessage: false };
+      }
+    };
+    // Backup: if a gift/mic button element still gets created, swap it for an empty one.
+    const post = (args, ret) => {
+      const t = args[0];
+      if ((storage.gift && t === GiftButton) || (storage.voice && t === VoiceButton)) {
+        return React.createElement(Nothing, { key: ret?.key ?? undefined });
+      }
+    };
+    for (const f of ["jsx", "jsxs"]) {
+      if (typeof rt[f] !== "function") continue;
+      patches.push(before(f, rt, pre), after(f, rt, post));
     }
   }
 
-  // Components are React.memo(fn): patch the inner function.
-  const memoType = (mod) => (mod?.default && typeof mod.default.type === "function" ? mod.default : null);
-
-  // Always run Discord's component, then throw its output away. Skipping it would change how
-  // many hooks a mounted component runs, and React crashes on that (e.g. on refetch/toggle).
-  function hideAfterRender(orig, args, hide) {
-    const out = orig(...args);
-    return hide ? null : out;
+  function patchTyping() {
+    // Tapping the typing indicator opens this sheet; make the tap do nothing.
+    const sheet = byPath("modules/custom_typing_indicator/native/openCustomTypingIndicatorAnnounceActionSheet.tsx");
+    if (typeof sheet?.openCustomTypingIndicatorAnnounceActionSheet === "function") {
+      patches.push(instead("openCustomTypingIndicatorAnnounceActionSheet", sheet, (args, orig) =>
+        storage.typing ? undefined : orig(...args)));
+    } else log.log("[HideChatButtons] typing sheet not found");
+    // No custom style for anyone: everyone gets the normal "is typing..." dots.
+    const utils = byPath("modules/custom_typing_indicator/CustomTypingIndicatorUtils.tsx");
+    if (typeof utils?.getViewableCustomTypingIndicatorConfig === "function") {
+      patches.push(instead("getViewableCustomTypingIndicatorConfig", utils, (args, orig) =>
+        storage.typing ? null : orig(...args)));
+    } else log.log("[HideChatButtons] typing style not found");
   }
-
-  const DIR = "modules/chat_input/native/";
 
   return {
     onLoad() {
-      // --- Gift button ---
-      tryPatch("gift slot", () => {
-        const m = memoType(byPath(DIR + "action_buttons/ChatInputRightActions.tsx"));
-        return m && before("type", m, (args) => {
-          if (storage.gift && args[0]) args[0] = { ...args[0], shouldShowGiftButton: false };
-        });
-      });
-      tryPatch("gift button", () => {
-        const m = memoType(byPath(DIR + "action_buttons/ChatInputActionButtonGift.tsx"));
-        return m && instead("type", m, (args, orig) => hideAfterRender(orig, args, storage.gift));
-      });
-
-      // --- Microphone (voice message) button ---
-      tryPatch("send button", () => {
-        const m = memoType(byPath(DIR + "accessories/ChatInputSendButton.tsx"));
-        return m && before("type", m, (args) => {
-          if (storage.voice && args[0]) args[0] = { ...args[0], canSendVoiceMessage: false };
-        });
-      });
-      tryPatch("voice button", () => {
-        const m = memoType(byPath("modules/voice_messages/native/components/VoiceMessageButton.tsx"));
-        return m && instead("type", m, (args, orig) => hideAfterRender(orig, args, storage.voice));
-      });
-
-      // --- Custom typing indicator ---
-      // Tapping the typing indicator opens this sheet; make the tap do nothing.
-      tryPatch("typing indicator tap", () => {
-        const m = byPath("modules/custom_typing_indicator/native/openCustomTypingIndicatorAnnounceActionSheet.tsx");
-        return typeof m?.openCustomTypingIndicatorAnnounceActionSheet === "function" &&
-          instead("openCustomTypingIndicatorAnnounceActionSheet", m, (args, orig) =>
-            storage.typing ? undefined : orig(...args));
-      });
-      // No custom style for anyone: everyone gets the normal "is typing..." dots.
-      tryPatch("typing indicator style", () => {
-        const m = byPath("modules/custom_typing_indicator/CustomTypingIndicatorUtils.tsx");
-        return typeof m?.getViewableCustomTypingIndicatorConfig === "function" &&
-          instead("getViewableCustomTypingIndicatorConfig", m, (args, orig) =>
-            storage.typing ? null : orig(...args));
-      });
+      for (const fn of [patchChatInput, patchTyping]) {
+        try {
+          fn();
+        } catch (e) {
+          log.log(`[HideChatButtons] ${fn.name} failed: ${e}`);
+        }
+      }
     },
     onUnload() {
       while (patches.length) {
