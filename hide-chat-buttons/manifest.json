@@ -3,6 +3,6 @@
   "description": "Hides the gift button, the microphone (voice message) button and custom typing indicators so you stop tapping them by accident.",
   "authors": [{ "name": "NickB926", "id": "0" }],
   "main": "index.js",
-  "hash": "0013935764644b48545eec5636b8f287559247fe894fb0413c9447683f8f3653",
+  "hash": "c708da1b304f6bbdb35abe0d15a25e98589d9e2c5bb7c0148565b8c19b7606d3",
   "vendetta": { "icon": "ic_hide" }
 }

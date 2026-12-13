@@ -33,6 +33,13 @@
   // Components are React.memo(fn): patch the inner function.
   const memoType = (mod) => (mod?.default && typeof mod.default.type === "function" ? mod.default : null);
 
+  // Always run Discord's component, then throw its output away. Skipping it would change how
+  // many hooks a mounted component runs, and React crashes on that (e.g. on refetch/toggle).
+  function hideAfterRender(orig, args, hide) {
+    const out = orig(...args);
+    return hide ? null : out;
+  }
+
   const DIR = "modules/chat_input/native/";
 
   return {
@@ -46,7 +53,7 @@
       });
       tryPatch("gift button", () => {
         const m = memoType(byPath(DIR + "action_buttons/ChatInputActionButtonGift.tsx"));
-        return m && instead("type", m, (args, orig) => (storage.gift ? null : orig(...args)));
+        return m && instead("type", m, (args, orig) => hideAfterRender(orig, args, storage.gift));
       });
 
       // --- Microphone (voice message) button ---
@@ -58,7 +65,7 @@
       });
       tryPatch("voice button", () => {
         const m = memoType(byPath("modules/voice_messages/native/components/VoiceMessageButton.tsx"));
-        return m && instead("type", m, (args, orig) => (storage.voice ? null : orig(...args)));
+        return m && instead("type", m, (args, orig) => hideAfterRender(orig, args, storage.voice));
       });
 
       // --- Custom typing indicator ---
